@@ -11,12 +11,7 @@ from tg_monitor_bot import bot, send_token_address
 vilnius_tz = pytz.timezone('Europe/Vilnius')
 pacific_tz = pytz.timezone('America/Los_Angeles')
 
-connection = {
-    'host': 'https://chess-beta.api.web3engineering.co.uk:28123',
-    'database': 'default',
-    'user': 'readonly_maxim_y',
-    'password': 'eetfjkibуаеuy5771'
-}
+
 
 WALLETS_PATH = r'C:\Users\User\Downloads\орлы - Sheet1 (1).csv'
 SAVE_PATH = r'C:\Users\User\Downloads\usdcc.csv'
@@ -135,3 +130,4 @@ async def main():
 
 if __name__ == '__main__':
     asyncio.run(main())
+
