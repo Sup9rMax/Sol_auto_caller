@@ -1,0 +1,59 @@
+with token_swaps as(
+    SELECT
+        CASE 
+            WHEN f.SWAP_FROM_MINT = 'So11111111111111111111111111111111111111112' THEN f.SWAP_TO_MINT
+            ELSE f.SWAP_FROM_MINT
+        END AS token_mint,
+        CASE 
+            WHEN f.SWAP_FROM_MINT = 'So11111111111111111111111111111111111111112' THEN 'BUY'
+            ELSE 'SELL'
+        END AS action,
+        COALESCE(e.SWAP_FROM_AMOUNT_USD, e.SWAP_TO_AMOUNT_USD) AS USD,
+        f.block_timestamp,
+        f.tx_id,
+        
+    FROM 
+        solana.defi.fact_swaps f
+    LEFT JOIN 
+        solana.defi.ez_dex_swaps e ON f.tx_id = e.tx_id
+    WHERE 
+        f.SWAPPER = '29NDpKhJijjpRS8Cw6C6EjZGWYx6EH16P4JcCvs6de7e'
+        AND f.block_timestamp >= DATEADD('day', -7, CURRENT_DATE)
+),
+ solsqeser as (
+select 
+    t.token_mint,
+    sum(case when t.action = 'SELL' then t.usd else 0 end) as sell,
+    sum(case when t.action = 'BUY' then t.usd else 0 end) as buy,
+    sum(case when t.action = 'SELL' then t.usd else 0 end) - sum(case when t.action = 'BUY' then t.usd else 0 end) as prft,
+    case when (buy != 0) then prft/buy*100
+      else 0  end as prsnt ,
+COUNT(CASE WHEN action = 'BUY' THEN 1 END) as buy_count,
+        COUNT(CASE WHEN action = 'SELL' THEN 1 END) as sell_count
+from token_swaps t
+group by t.token_mint
+order by prsnt desc),
+
+latest_balances AS (
+    SELECT 
+        MINT AS token_mint,
+        BALANCE,
+        ROW_NUMBER() OVER (PARTITION BY MINT ORDER BY BLOCK_TIMESTAMP DESC) AS rn
+    FROM solana.core.fact_token_balances
+    WHERE OWNER = '29NDpKhJijjpRS8Cw6C6EjZGWYx6EH16P4JcCvs6de7e'
+    AND SUCCEEDED = TRUE
+)
+SELECT 
+    s.token_mint,
+    s.sell,
+    s.buy,
+    s.prft,
+    s.prsnt,
+    s.buy_count,
+    s.sell_count,
+    COALESCE(b.BALANCE, 0) AS current_balance
+FROM solsqeser s 
+LEFT JOIN latest_balances b 
+    ON s.token_mint = b.token_mint
+    AND b.rn = 1
+ORDER BY s.prsnt DESC;
